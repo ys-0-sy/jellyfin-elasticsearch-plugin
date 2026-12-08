@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <title>OpenSearch</title>
+</head>
+<body>
+<div id="OpenSearchConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="sectionTitleContainer flex align-items-center">
+                <h2 class="sectionTitle">OpenSearch 検索プラグイン</h2>
+            </div>
+
+            <div class="paperList" style="padding: 1em; margin-bottom: 1.5em;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75em;">
+                    <h3 style="margin:0;">ステータス</h3>
+                    <button is="emby-button" type="button" id="btnRefreshStatus" class="raised">
+                        <span>ステータス更新</span>
+                    </button>
+                </div>
+                <div id="statusSummary" style="line-height: 1.7; font-size: 0.95em;">読み込み中...</div>
+            </div>
+
+            <form id="OpenSearchConfigForm">
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkEnabled" type="checkbox" is="emby-checkbox" />
+                        <span>OpenSearch 検索プロバイダーを有効にする</span>
+                    </label>
+                    <div class="fieldDescription">無効にすると Jellyfin 標準の SQL 検索が使用されます。</div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtOpenSearchUrl">OpenSearch URL</label>
+                    <input id="txtOpenSearchUrl" type="text" is="emby-input" placeholder="http://localhost:9200" required />
+                    <div class="fieldDescription">例: http://opensearch:9200 または https://opensearch.local:9200</div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtIndexName">インデックス / エイリアス名</label>
+                    <input id="txtIndexName" type="text" is="emby-input" placeholder="jellyfin-items" required />
+                    <div class="fieldDescription">小文字・ハイフン推奨。ゼロダウンタイム再インデックス時はこの名前がエイリアスになります。</div>
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkIgnoreCert" type="checkbox" is="emby-checkbox" />
+                        <span>TLS/SSL 証明書エラーを無視する</span>
+                    </label>
+                    <div class="fieldDescription">ローカル環境の自己署名証明書を使う場合のみ有効にしてください。</div>
+                </div>
+
+                <h3 style="margin-top: 1.5em;">認証設定（認証情報はディスクに保存されません）</h3>
+                <div class="selectContainer">
+                    <label class="selectLabel" for="selAuthMode">認証方式</label>
+                    <select id="selAuthMode" is="emby-select" class="emby-select-withcolor emby-select">
+                        <option value="None">認証なし (None)</option>
+                        <option value="Basic">Basic 認証 (Username / Password)</option>
+                        <option value="ApiKey">API Key (Authorization: ApiKey ...)</option>
+                        <option value="Bearer">Bearer Token (Authorization: Bearer ...)</option>
+                    </select>
+                    <div class="fieldDescription">
+                        秘密情報はプラグイン設定 XML には一切保存されません。環境変数または下の「インメモリ一時設定」から供給してください。
+                    </div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtUsernameEnvVar">Username 環境変数名</label>
+                    <input id="txtUsernameEnvVar" type="text" is="emby-input" />
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtPasswordEnvVar">Password 環境変数名</label>
+                    <input id="txtPasswordEnvVar" type="text" is="emby-input" />
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtTokenEnvVar">API Key / Bearer Token 環境変数名</label>
+                    <input id="txtTokenEnvVar" type="text" is="emby-input" />
+                </div>
+
+                <div class="paperList" style="padding: 1em; margin: 1em 0 1.5em 0;">
+                    <h4 style="margin-top:0;">インメモリ一時認証情報（非永続・再起動で自動消去）</h4>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtRuntimeUsername">Username (Basic 認証用)</label>
+                        <input id="txtRuntimeUsername" type="text" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtRuntimePassword">Password (Basic 認証用)</label>
+                        <input id="txtRuntimePassword" type="password" is="emby-input" autocomplete="new-password" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="txtRuntimeToken">API Key / Bearer Token</label>
+                        <input id="txtRuntimeToken" type="password" is="emby-input" autocomplete="new-password" />
+                    </div>
+                    <div style="display:flex; gap:0.75em; flex-wrap:wrap;">
+                        <button is="emby-button" type="button" id="btnTestConnection" class="raised">
+                            <span>接続テスト（保存しない）</span>
+                        </button>
+                        <button is="emby-button" type="button" id="btnApplyRuntimeCreds" class="raised">
+                            <span>メモリに適用</span>
+                        </button>
+                        <button is="emby-button" type="button" id="btnClearRuntimeCreds" class="raised">
+                            <span>メモリから消去</span>
+                        </button>
+                    </div>
+                    <div id="connectionTestResult" style="margin-top: 0.75em; font-size: 0.9em;"></div>
+                </div>
+
+                <h3>検索・インデックス設定</h3>
+
+                <div class="selectContainer">
+                    <label class="selectLabel" for="selAnalyzerMode">アナライザーモード</label>
+                    <select id="selAnalyzerMode" is="emby-select" class="emby-select-withcolor emby-select">
+                        <option value="Auto">Auto（Kuromoji があれば自動使用、なければ CJK + N-gram）</option>
+                        <option value="StandardWithNgram">Standard + CJK Bigram + N-gram（追加プラグイン不要）</option>
+                        <option value="Kuromoji">Kuromoji（日本語形態素解析 + N-gram）</option>
+                        <option value="Custom">Custom（既存のユーザー管理インデックスを使用）</option>
+                    </select>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtSearchPriority">検索プロバイダー優先度</label>
+                    <input id="txtSearchPriority" type="number" is="emby-input" min="0" max="1000" />
+                    <div class="fieldDescription">値が小さいほど優先的に実行されます（推奨: 10）。</div>
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkFuzzy" type="checkbox" is="emby-checkbox" />
+                        <span>ファジー検索（タイポ許容）を有効にする</span>
+                    </label>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtFuzzyMinLen">ファジー検索を有効にする最小文字数</label>
+                    <input id="txtFuzzyMinLen" type="number" is="emby-input" min="2" max="10" />
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkOverview" type="checkbox" is="emby-checkbox" />
+                        <span>あらすじ (Overview) も検索対象に含める</span>
+                    </label>
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkPeople" type="checkbox" is="emby-checkbox" />
+                        <span>人物（俳優・監督など）をインデックス・検索対象に含める</span>
+                    </label>
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkRealtimeSync" type="checkbox" is="emby-checkbox" />
+                        <span>ライブラリ変更をリアルタイムに OpenSearch へ差分同期する</span>
+                    </label>
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input id="chkZeroDowntime" type="checkbox" is="emby-checkbox" />
+                        <span>ゼロダウンタイム再インデックス（エイリアス切替）を使用する</span>
+                    </label>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtSearchTimeoutMs">検索タイムアウト (ms)</label>
+                    <input id="txtSearchTimeoutMs" type="number" is="emby-input" min="200" max="30000" />
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtBulkBatchSize">バルク投入バッチサイズ</label>
+                    <input id="txtBulkBatchSize" type="number" is="emby-input" min="50" max="5000" />
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="txtCircuitCooldown">障害時フォールバック時間 (秒)</label>
+                    <input id="txtCircuitCooldown" type="number" is="emby-input" min="5" max="600" />
+                    <div class="fieldDescription">OpenSearch 接続エラー時、指定秒数は Jellyfin 標準検索へ自動フォールバックします。</div>
+                </div>
+
+                <div style="margin-top: 1.5em; display:flex; gap:0.75em; flex-wrap:wrap;">
+                    <button is="emby-button" type="submit" class="raised button-submit">
+                        <span>設定を保存</span>
+                    </button>
+                    <button is="emby-button" type="button" id="btnReindex" class="raised">
+                        <span>今すぐフル再インデックス</span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="paperList" style="padding: 1em; margin-top: 2em;">
+                <h3 style="margin-top:0;">ライブ検索テスト</h3>
+                <div style="display:flex; gap:0.75em; align-items:flex-end;">
+                    <div class="inputContainer" style="flex:1; margin-bottom:0;">
+                        <label class="inputLabel inputLabelUnfocused" for="txtPreviewQuery">検索クエリ</label>
+                        <input id="txtPreviewQuery" type="text" is="emby-input" placeholder="タイトル・俳優名・ジャンルなどで検索..." />
+                    </div>
+                    <button is="emby-button" type="button" id="btnRunPreview" class="raised">
+                        <span>検索実行</span>
+                    </button>
+                </div>
+                <div id="previewResult" style="margin-top: 1em; font-size: 0.92em;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            const pluginId = 'e3f5b19c-4c72-4a91-9b18-8c2d6e4f7a31';
+            const page = document.querySelector('#OpenSearchConfigPage');
+
+            function formatBytes(bytes) {
+                if (!bytes || bytes <= 0) return '0 B';
+                const units = ['B', 'KB', 'MB', 'GB'];
+                let i = 0;
+                let value = bytes;
+                while (value >= 1024 && i < units.length - 1) {
+                    value /= 1024;
+                    i++;
+                }
+                return value.toFixed(1) + ' ' + units[i];
+            }
+
+            function apiFetch(path, options) {
+                const url = ApiClient.getUrl(path);
+                return ApiClient.fetch(Object.assign({
+                    url: url,
+                    dataType: 'json'
+                }, options || {}));
+            }
+
+            function loadStatus() {
+                const summary = page.querySelector('#statusSummary');
+                summary.textContent = 'ステータスを取得中...';
+                apiFetch('OpenSearch/Status', { type: 'GET' }).then(function (s) {
+                    const lines = [
+                        '接続状態: ' + (s.Connected ? '接続済み (' + (s.ClusterName || '-') + ' / v' + (s.OpenSearchVersion || '?') + ')' : '未接続'),
+                        'Kuromoji プラグイン: ' + (s.HasKuromojiPlugin ? '利用可能' : '未検出（CJK Bigram + N-gram を使用）'),
+                        '認証ソース: ' + s.CredentialSource + (s.HasActiveCredentials ? '' : '（未設定）'),
+                        'インデックス: ' + (s.IndexExists ? (s.IndexName + ' -> ' + (s.BackingIndexName || s.IndexName) + ' (' + s.IndexedDocumentCount + ' 件 / ' + formatBytes(s.StoreSizeBytes) + ')') : '未作成'),
+                        '再インデックス: ' + (s.IsReindexing ? ('実行中 (' + s.ReindexProgress.toFixed(1) + '%)') : (s.LastReindexUtc ? ('完了: ' + new Date(s.LastReindexUtc).toLocaleString()) : '未実行')),
+                        'フォールバック状態: ' + (s.CircuitBreakerOpen ? ('サーキットオープン（標準検索へフォールバック中）') : '正常')
+                    ];
+                    if (s.ErrorMessage) {
+                        lines.push('エラー: ' + s.ErrorMessage);
+                    }
+                    summary.textContent = '';
+                    lines.forEach(function (line) {
+                        const div = document.createElement('div');
+                        div.textContent = line;
+                        summary.appendChild(div);
+                    });
+                }).catch(function (err) {
+                    summary.textContent = 'ステータス取得に失敗しました: ' + (err && err.status ? ('HTTP ' + err.status) : err);
+                });
+            }
+
+            function loadConfig() {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                    page.querySelector('#chkEnabled').checked = !!cfg.Enabled;
+                    page.querySelector('#txtOpenSearchUrl').value = cfg.OpenSearchUrl || 'http://localhost:9200';
+                    page.querySelector('#txtIndexName').value = cfg.IndexName || 'jellyfin-items';
+                    page.querySelector('#chkIgnoreCert').checked = !!cfg.IgnoreCertificateErrors;
+                    page.querySelector('#selAuthMode').value = cfg.AuthMode || 'None';
+                    page.querySelector('#txtUsernameEnvVar').value = cfg.UsernameEnvVar || 'JELLYFIN_OPENSEARCH_USERNAME';
+                    page.querySelector('#txtPasswordEnvVar').value = cfg.PasswordEnvVar || 'JELLYFIN_OPENSEARCH_PASSWORD';
+                    page.querySelector('#txtTokenEnvVar').value = cfg.TokenEnvVar || 'JELLYFIN_OPENSEARCH_API_KEY';
+                    page.querySelector('#selAnalyzerMode').value = cfg.AnalyzerMode || 'Auto';
+                    page.querySelector('#txtSearchPriority').value = cfg.SearchPriority ?? 10;
+                    page.querySelector('#chkFuzzy').checked = cfg.EnableFuzzySearch !== false;
+                    page.querySelector('#txtFuzzyMinLen').value = cfg.FuzzyMinTermLength ?? 3;
+                    page.querySelector('#chkOverview').checked = cfg.SearchInOverview !== false;
+                    page.querySelector('#chkPeople').checked = cfg.IndexPeople !== false;
+                    page.querySelector('#chkRealtimeSync').checked = cfg.EnableRealtimeSync !== false;
+                    page.querySelector('#chkZeroDowntime').checked = cfg.UseZeroDowntimeReindex !== false;
+                    page.querySelector('#txtSearchTimeoutMs').value = cfg.SearchTimeoutMs ?? 2500;
+                    page.querySelector('#txtBulkBatchSize').value = cfg.BulkBatchSize ?? 500;
+                    page.querySelector('#txtCircuitCooldown').value = cfg.CircuitBreakerCooldownSeconds ?? 30;
+                    Dashboard.hideLoadingMsg();
+                    loadStatus();
+                });
+            }
+
+            page.addEventListener('pageshow', loadConfig);
+
+            page.querySelector('#OpenSearchConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                    cfg.Enabled = page.querySelector('#chkEnabled').checked;
+                    cfg.OpenSearchUrl = page.querySelector('#txtOpenSearchUrl').value.trim();
+                    cfg.IndexName = page.querySelector('#txtIndexName').value.trim();
+                    cfg.IgnoreCertificateErrors = page.querySelector('#chkIgnoreCert').checked;
+                    cfg.AuthMode = page.querySelector('#selAuthMode').value;
+                    cfg.UsernameEnvVar = page.querySelector('#txtUsernameEnvVar').value.trim();
+                    cfg.PasswordEnvVar = page.querySelector('#txtPasswordEnvVar').value.trim();
+                    cfg.TokenEnvVar = page.querySelector('#txtTokenEnvVar').value.trim();
+                    cfg.AnalyzerMode = page.querySelector('#selAnalyzerMode').value;
+                    cfg.SearchPriority = parseInt(page.querySelector('#txtSearchPriority').value, 10) || 10;
+                    cfg.EnableFuzzySearch = page.querySelector('#chkFuzzy').checked;
+                    cfg.FuzzyMinTermLength = parseInt(page.querySelector('#txtFuzzyMinLen').value, 10) || 3;
+                    cfg.SearchInOverview = page.querySelector('#chkOverview').checked;
+                    cfg.IndexPeople = page.querySelector('#chkPeople').checked;
+                    cfg.EnableRealtimeSync = page.querySelector('#chkRealtimeSync').checked;
+                    cfg.UseZeroDowntimeReindex = page.querySelector('#chkZeroDowntime').checked;
+                    cfg.SearchTimeoutMs = parseInt(page.querySelector('#txtSearchTimeoutMs').value, 10) || 2500;
+                    cfg.BulkBatchSize = parseInt(page.querySelector('#txtBulkBatchSize').value, 10) || 500;
+                    cfg.CircuitBreakerCooldownSeconds = parseInt(page.querySelector('#txtCircuitCooldown').value, 10) || 30;
+
+                    return ApiClient.updatePluginConfiguration(pluginId, cfg);
+                }).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    loadStatus();
+                });
+            });
+
+            page.querySelector('#btnRefreshStatus').addEventListener('click', loadStatus);
+
+            page.querySelector('#btnTestConnection').addEventListener('click', function () {
+                const box = page.querySelector('#connectionTestResult');
+                box.textContent = '接続テスト中...';
+                const payload = {
+                    OpenSearchUrl: page.querySelector('#txtOpenSearchUrl').value.trim(),
+                    AuthMode: page.querySelector('#selAuthMode').value,
+                    IgnoreCertificateErrors: page.querySelector('#chkIgnoreCert').checked,
+                    Username: page.querySelector('#txtRuntimeUsername').value || null,
+                    Password: page.querySelector('#txtRuntimePassword').value || null,
+                    Token: page.querySelector('#txtRuntimeToken').value || null
+                };
+                apiFetch('OpenSearch/TestConnection', {
+                    type: 'POST',
+                    data: JSON.stringify(payload),
+                    contentType: 'application/json'
+                }).then(function (info) {
+                    if (info.Connected) {
+                        box.textContent = '接続成功: クラスタ=' + (info.ClusterName || '-') + ', Version=' + (info.Version || '?') + ', Kuromoji=' + (info.HasKuromojiPlugin ? 'あり' : 'なし');
+                    } else {
+                        box.textContent = '接続失敗: ' + (info.ErrorMessage || 'Unknown error');
+                    }
+                }).catch(function (err) {
+                    box.textContent = '接続テストエラー: ' + err;
+                });
+            });
+
+            page.querySelector('#btnApplyRuntimeCreds').addEventListener('click', function () {
+                const payload = {
+                    Username: page.querySelector('#txtRuntimeUsername').value || null,
+                    Password: page.querySelector('#txtRuntimePassword').value || null,
+                    Token: page.querySelector('#txtRuntimeToken').value || null
+                };
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('OpenSearch/RuntimeCredentials'),
+                    type: 'POST',
+                    data: JSON.stringify(payload),
+                    contentType: 'application/json'
+                }).then(function () {
+                    page.querySelector('#txtRuntimePassword').value = '';
+                    page.querySelector('#txtRuntimeToken').value = '';
+                    Dashboard.alert('認証情報をメモリに設定しました（ディスクには保存されません）。');
+                    loadStatus();
+                });
+            });
+
+            page.querySelector('#btnClearRuntimeCreds').addEventListener('click', function () {
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('OpenSearch/RuntimeCredentials'),
+                    type: 'DELETE'
+                }).then(function () {
+                    page.querySelector('#txtRuntimeUsername').value = '';
+                    page.querySelector('#txtRuntimePassword').value = '';
+                    page.querySelector('#txtRuntimeToken').value = '';
+                    Dashboard.alert('メモリ内の認証情報を消去しました。');
+                    loadStatus();
+                });
+            });
+
+            page.querySelector('#btnReindex').addEventListener('click', function () {
+                ApiClient.fetch({
+                    url: ApiClient.getUrl('OpenSearch/Reindex'),
+                    type: 'POST'
+                }).then(function () {
+                    Dashboard.alert('バックグラウンドでフル再インデックスを開始しました。');
+                    setTimeout(loadStatus, 1000);
+                }).catch(function (err) {
+                    Dashboard.alert('再インデックス開始に失敗しました: ' + (err && err.status ? ('HTTP ' + err.status) : err));
+                });
+            });
+
+            page.querySelector('#btnRunPreview').addEventListener('click', function () {
+                const q = page.querySelector('#txtPreviewQuery').value.trim();
+                const out = page.querySelector('#previewResult');
+                if (!q) {
+                    out.textContent = '検索クエリを入力してください。';
+                    return;
+                }
+                out.textContent = '検索中...';
+                apiFetch('OpenSearch/SearchPreview?q=' + encodeURIComponent(q) + '&limit=20', { type: 'GET' }).then(function (res) {
+                    out.textContent = '';
+                    const header = document.createElement('div');
+                    header.style.marginBottom = '0.5em';
+                    header.textContent = 'ヒット数: ' + res.TotalHits + ' 件 | OpenSearch: ' + res.OpenSearchTookMs + ' ms | 合計: ' + res.TotalElapsedMs + ' ms';
+                    out.appendChild(header);
+
+                    if (!res.Hits || res.Hits.length === 0) {
+                        const empty = document.createElement('div');
+                        empty.textContent = '一致するアイテムはありませんでした。';
+                        out.appendChild(empty);
+                        return;
+                    }
+
+                    const ul = document.createElement('ul');
+                    ul.style.paddingLeft = '1.2em';
+                    res.Hits.forEach(function (h) {
+                        const li = document.createElement('li');
+                        const year = h.ProductionYear ? (' (' + h.ProductionYear + ')') : '';
+                        li.textContent = '[' + h.ItemType + '] ' + h.Name + year + ' — score: ' + h.Score.toFixed(2);
+                        ul.appendChild(li);
+                    });
+                    out.appendChild(ul);
+                }).catch(function (err) {
+                    out.textContent = '検索テストエラー: ' + (err && err.status ? ('HTTP ' + err.status) : err);
+                });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

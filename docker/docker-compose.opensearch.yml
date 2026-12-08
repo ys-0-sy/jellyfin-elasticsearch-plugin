@@ -1,0 +1,32 @@
+services:
+  opensearch:
+    image: opensearchproject/opensearch:2.18.0
+    container_name: jellyfin-opensearch
+    environment:
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+      # Local-only trusted network mode (no credentials stored in files).
+      # To enable OpenSearch Security instead, set DISABLE_SECURITY_PLUGIN=false
+      # and pass OPENSEARCH_INITIAL_ADMIN_PASSWORD at runtime (do NOT commit to files).
+      - DISABLE_SECURITY_PLUGIN=${DISABLE_SECURITY_PLUGIN:-true}
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD:-}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  opensearch-data:

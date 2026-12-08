@@ -1,0 +1,5 @@
+FROM opensearchproject/opensearch:2.18.0
+
+# Optional Japanese morphological analyzer (Kuromoji).
+# The plugin automatically detects analysis-kuromoji when AnalyzerMode is set to Auto.
+RUN /usr/share/opensearch/bin/opensearch-plugin install --batch analysis-kuromoji

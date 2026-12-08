@@ -1,0 +1,24 @@
+# .NET build outputs
+bin/
+obj/
+out/
+dist/
+*.user
+*.suo
+*.cache
+.vs/
+.idea/
+.vscode/
+
+# Local NuGet cache
+.nuget/
+
+# Secrets / local env (never commit credentials)
+.env
+.env.*
+*.secret
+*.key
+*.pem
+
+# macOS
+.DS_Store
