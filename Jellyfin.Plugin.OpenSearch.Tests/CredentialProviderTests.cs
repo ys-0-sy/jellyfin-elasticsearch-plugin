@@ -32,9 +32,9 @@ public class CredentialProviderTests
     {
         var env = new Dictionary<string, string?>
         {
-            ["JELLYFIN_OPENSEARCH_USERNAME"] = "env-user",
-            ["JELLYFIN_OPENSEARCH_PASSWORD"] = "env-pass",
-            ["JELLYFIN_OPENSEARCH_API_KEY"] = "env-token"
+            ["JELLYFIN_OPENSEARCH_USERNAME"] = "fake-env-user",
+            ["JELLYFIN_OPENSEARCH_PASSWORD"] = "FAKE-ENV-PASSWORD-NOT-REAL",
+            ["JELLYFIN_OPENSEARCH_API_KEY"] = "FAKE-ENV-APIKEY-NOT-REAL"
         };
         var provider = new CredentialProvider(k => env.GetValueOrDefault(k));
         var config = new PluginConfiguration { AuthMode = OpenSearchAuthMode.Basic };
@@ -42,27 +42,27 @@ public class CredentialProviderTests
         // 1. Falls back to environment variables
         var fromEnv = provider.Resolve(config);
         Assert.Equal("EnvironmentVariable", fromEnv.Source);
-        Assert.Equal("env-user", fromEnv.Username);
-        Assert.Equal("env-pass", fromEnv.Password);
+        Assert.Equal("fake-env-user", fromEnv.Username);
+        Assert.Equal("FAKE-ENV-PASSWORD-NOT-REAL", fromEnv.Password);
 
         // 2. Runtime memory takes priority over environment
-        provider.SetRuntimeCredentials("rt-user", "rt-pass", null);
+        provider.SetRuntimeCredentials("fake-runtime-user", "FAKE-RUNTIME-PASSWORD-NOT-REAL", null);
         var fromRuntime = provider.Resolve(config);
         Assert.Equal("RuntimeMemory", fromRuntime.Source);
-        Assert.Equal("rt-user", fromRuntime.Username);
-        Assert.Equal("rt-pass", fromRuntime.Password);
+        Assert.Equal("fake-runtime-user", fromRuntime.Username);
+        Assert.Equal("FAKE-RUNTIME-PASSWORD-NOT-REAL", fromRuntime.Password);
 
         // 3. Ephemeral request override takes highest priority
-        var fromEphemeral = provider.Resolve(config, overrideUsername: "tmp-user", overridePassword: "tmp-pass");
+        var fromEphemeral = provider.Resolve(config, overrideUsername: "fake-ephemeral-user", overridePassword: "FAKE-EPHEMERAL-PASSWORD-NOT-REAL");
         Assert.Equal("EphemeralRequest", fromEphemeral.Source);
-        Assert.Equal("tmp-user", fromEphemeral.Username);
-        Assert.Equal("tmp-pass", fromEphemeral.Password);
+        Assert.Equal("fake-ephemeral-user", fromEphemeral.Username);
+        Assert.Equal("FAKE-EPHEMERAL-PASSWORD-NOT-REAL", fromEphemeral.Password);
 
         // 4. Clearing runtime credentials reverts to environment
         provider.ClearRuntimeCredentials();
         var afterClear = provider.Resolve(config);
         Assert.Equal("EnvironmentVariable", afterClear.Source);
-        Assert.Equal("env-user", afterClear.Username);
+        Assert.Equal("fake-env-user", afterClear.Username);
     }
 
     [Fact]

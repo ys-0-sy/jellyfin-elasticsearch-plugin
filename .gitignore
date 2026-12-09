@@ -22,3 +22,6 @@ dist/
 
 # macOS
 .DS_Store
+
+# dotnet CLI home artifacts
+.local/

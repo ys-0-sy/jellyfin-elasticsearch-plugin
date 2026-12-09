@@ -57,7 +57,7 @@ public class OpenSearchHttpClientTests
         });
 
         var creds = new CredentialProvider(_ => null);
-        creds.SetRuntimeCredentials("admin", "secret", null);
+        creds.SetRuntimeCredentials("fake-test-user", "FAKE-TEST-PASSWORD-NOT-REAL", null);
         var client = new OpenSearchHttpClient(creds, NullLogger<OpenSearchHttpClient>.Instance, handler);
         var config = new PluginConfiguration
         {
@@ -83,7 +83,7 @@ public class OpenSearchHttpClientTests
             Assert.Equal(HttpMethod.Post, req.Method);
             Assert.Equal("/jellyfin-items/_search", req.RequestUri!.AbsolutePath);
             Assert.Equal("ApiKey", req.Headers.Authorization?.Scheme);
-            Assert.Equal("my-api-key", req.Headers.Authorization?.Parameter);
+            Assert.Equal("FAKE-TEST-APIKEY-NOT-REAL", req.Headers.Authorization?.Parameter);
 
             var payload = $$"""
             {
@@ -101,7 +101,7 @@ public class OpenSearchHttpClientTests
         });
 
         var creds = new CredentialProvider(_ => null);
-        creds.SetRuntimeCredentials(null, null, "my-api-key");
+        creds.SetRuntimeCredentials(null, null, "FAKE-TEST-APIKEY-NOT-REAL");
         var client = new OpenSearchHttpClient(creds, NullLogger<OpenSearchHttpClient>.Instance, handler);
         var config = new PluginConfiguration
         {
