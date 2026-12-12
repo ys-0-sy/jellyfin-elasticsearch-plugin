@@ -66,15 +66,43 @@ dotnet test Jellyfin.Plugin.OpenSearch.Tests/Jellyfin.Plugin.OpenSearch.Tests.cs
 
 ## Jellyfin へのインストール
 
-1. Jellyfin サーバーのプラグインディレクトリ配下に `OpenSearch` フォルダを作成し、ビルドした `Jellyfin.Plugin.OpenSearch.dll` を配置します。
+### プラグインリポジトリから（推奨）
+
+1. Jellyfin 管理ダッシュボード → **プラグイン** → **リポジトリ**（「カタログ」画面の歯車）で「+」を押し、次の URL を追加します。
+   - リポジトリ名: `OpenSearch`（任意）
+   - リポジトリ URL: `https://raw.githubusercontent.com/ys-0-sy/jellyfin-elasticsearch-plugin/manifest/manifest.json`
+2. **カタログ** から **OpenSearch** をインストールし、Jellyfin サーバーを再起動します。以降の新しいバージョンはカタログの更新から入れられます。
+
+### 手動インストール
+
+[Releases](https://github.com/ys-0-sy/jellyfin-elasticsearch-plugin/releases) から `opensearch_<version>.zip` をダウンロードし、Jellyfin サーバーのプラグインディレクトリ配下に展開します（または自分でビルドした `Jellyfin.Plugin.OpenSearch.dll` を配置します）。
    - Linux / Docker の一般的なパス: `<jellyfin-config>/plugins/OpenSearch/Jellyfin.Plugin.OpenSearch.dll`
-2. Jellyfin サーバーを再起動します。
-3. Jellyfin 管理ダッシュボード (`https://jellyfin.local.ys-0-sy.com`) → **プラグイン** → **OpenSearch** を開きます。
-4. OpenSearch URL（例: `http://127.0.0.1:9200`）とインデックス名を設定して保存します。
-5. 認証が必要な場合は以下のいずれかで供給します（ディスクには保存されません）:
+
+展開後に Jellyfin サーバーを再起動します。
+
+### 初期設定
+
+1. Jellyfin 管理ダッシュボード (`https://jellyfin.local.ys-0-sy.com`) → **プラグイン** → **OpenSearch** を開きます。
+2. OpenSearch URL（例: `http://127.0.0.1:9200`）とインデックス名を設定して保存します。
+3. 認証が必要な場合は以下のいずれかで供給します（ディスクには保存されません）:
    - **環境変数**: Jellyfin サーバーの環境変数に `JELLYFIN_OPENSEARCH_USERNAME` / `JELLYFIN_OPENSEARCH_PASSWORD`（Basic 認証）または `JELLYFIN_OPENSEARCH_API_KEY`（API Key / Bearer）を設定。
    - **インメモリ一時設定**: プラグイン設定画面の「インメモリ一時認証情報」に入力し「メモリに適用」をクリック（Jellyfin 再起動で自動消去）。
-6. 「接続テスト」で疎通を確認し、「今すぐフル再インデックス」を実行します（または「スケジュールされたタスク」→「Reindex OpenSearch Library」を実行）。
+4. 「接続テスト」で疎通を確認し、「今すぐフル再インデックス」を実行します（または「スケジュールされたタスク」→「Reindex OpenSearch Library」を実行）。
+
+## CI とリリース
+
+- **CI** (`.github/workflows/ci.yml`): `main` への push と Pull Request ごとに .NET 10 でビルドとテストを実行し、DLL を成果物として保存します。
+- **リリース** (`.github/workflows/release.yml`): `v1.2.3` 形式のタグを push すると、次をまとめて行います。
+  1. テストを実行し、[jprm](https://github.com/oddstr13/jellyfin-plugin-repository-manager) で `opensearch_1.2.3.0.zip`（DLL と `meta.json`）を作成
+  2. 前回タグ以降のコミット一覧を changelog にして GitHub Release を作成し、zip を添付
+  3. `manifest` ブランチの `manifest.json` に新しいバージョンを追記（Jellyfin がプラグインリポジトリとして読み込むファイル）
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+バージョンはタグから決まります（`v1.0.1` → `1.0.1.0`）。`build.yaml` の `version` / `changelog` やプロジェクトのバージョンを手で書き換える必要はありません。対応する Jellyfin を変えるときは `build.yaml` の `targetAbi` を更新してからタグを打ちます。
 
 ## ローカル検証用 OpenSearch の起動（任意）
 

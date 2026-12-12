@@ -12,6 +12,7 @@ description: >
   credential handling (environment variables or in-memory runtime credentials).
 owner: "jellyfin-opensearch-plugin"
 category: "General"
+imageUrl: "https://raw.githubusercontent.com/ys-0-sy/jellyfin-elasticsearch-plugin/main/assets/icon.svg"
 artifacts:
   - "Jellyfin.Plugin.OpenSearch.dll"
 changelog: >

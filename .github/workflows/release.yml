@@ -1,0 +1,110 @@
+name: Release
+
+# Push a tag such as v1.0.1 (or v1.0.1.0) to publish a release:
+#   - builds and tests the plugin
+#   - packages it with jprm (zip containing the DLL and meta.json)
+#   - creates a GitHub Release with the zip attached
+#   - adds the version to manifest.json on the `manifest` branch, which Jellyfin
+#     reads as a plugin repository:
+#     https://raw.githubusercontent.com/<owner>/<repo>/manifest/manifest.json
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      MANIFEST_BRANCH: manifest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          ver="${tag#v}"
+          if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            ver="${ver}.0"
+          elif [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$tag' must look like v1.2.3 or v1.2.3.4"
+            exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test Jellyfin.Plugin.OpenSearch.sln -c Release
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Install jprm
+        run: pip install jprm
+
+      - name: Write changelog
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          if [ -n "$prev" ]; then range="$prev..${GITHUB_REF_NAME}"; else range="${GITHUB_REF_NAME}"; fi
+          git log --no-merges --pretty='- %s' "$range" > "$RUNNER_TEMP/changelog.md"
+          python .github/scripts/set-changelog.py build.yaml "$RUNNER_TEMP/changelog.md"
+          cat "$RUNNER_TEMP/changelog.md"
+
+      - name: Package plugin
+        id: package
+        run: |
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          zip=$(jprm --verbosity=info plugin build . \
+            --output "$RUNNER_TEMP/artifacts" \
+            --version "${{ steps.version.outputs.version }}" \
+            --dotnet-framework net10.0 | tail -n 1)
+          test -f "$zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$zip")" >> "$GITHUB_OUTPUT"
+          unzip -l "$zip"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "${{ steps.package.outputs.zip }}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --notes-file "$RUNNER_TEMP/changelog.md" \
+            --verify-tag
+
+      - name: Update plugin repository manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          repo_dir="$RUNNER_TEMP/manifest"
+          if git ls-remote --exit-code --heads origin "$MANIFEST_BRANCH" >/dev/null; then
+            git fetch origin "$MANIFEST_BRANCH"
+            git worktree add "$repo_dir" "origin/$MANIFEST_BRANCH"
+            git -C "$repo_dir" checkout -B "$MANIFEST_BRANCH"
+          else
+            git worktree add --detach "$repo_dir"
+            git -C "$repo_dir" checkout --orphan "$MANIFEST_BRANCH"
+            git -C "$repo_dir" rm -rfq .
+            jprm repo init "$repo_dir"
+          fi
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${{ steps.version.outputs.tag }}/${{ steps.package.outputs.name }}"
+          jprm --verbosity=info repo add --plugin-url "$url" "$repo_dir" "${{ steps.package.outputs.zip }}"
+          cat "$repo_dir/manifest.json"
+          git -C "$repo_dir" add manifest.json
+          git -C "$repo_dir" commit -m "Add ${{ steps.version.outputs.tag }} to manifest"
+          git -C "$repo_dir" push origin "$MANIFEST_BRANCH"
