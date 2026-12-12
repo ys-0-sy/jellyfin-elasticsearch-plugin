@@ -13,17 +13,6 @@ namespace Jellyfin.Plugin.OpenSearch.Services;
 /// </summary>
 public sealed class MediaDocumentMapper : IMediaDocumentMapper
 {
-    private static readonly HashSet<BaseItemKind> NonSearchableKinds =
-    [
-        BaseItemKind.AggregateFolder,
-        BaseItemKind.UserRootFolder,
-        BaseItemKind.UserView,
-        BaseItemKind.CollectionFolder,
-        BaseItemKind.ManualPlaylistsFolder,
-        BaseItemKind.PlaylistsFolder,
-        BaseItemKind.BasePluginFolder
-    ];
-
     private readonly ILibraryManager _libraryManager;
 
     public MediaDocumentMapper(ILibraryManager libraryManager)
@@ -43,8 +32,9 @@ public sealed class MediaDocumentMapper : IMediaDocumentMapper
             return false;
         }
 
-        var kind = item.GetBaseItemKind();
-        return !NonSearchableKinds.Contains(kind);
+        // Realtime sync sees every library change, including folders and other internal items, so
+        // apply the same allowlist the full reindex queries with.
+        return IndexableItemKinds.Contains(item.GetBaseItemKind());
     }
 
     public OpenSearchMediaDocument Map(BaseItem item, IReadOnlyList<string>? preloadedPeople = null)

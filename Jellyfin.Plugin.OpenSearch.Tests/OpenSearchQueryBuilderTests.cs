@@ -34,6 +34,30 @@ public class OpenSearchQueryBuilderTests
     }
 
     [Fact]
+    public void BuildSearchPayload_StudioAndGenreHintQueryFiltersOnThoseItemTypes()
+    {
+        // Shape of the provider query that /Search/Hints builds for includeMedia=false with genres and studios on.
+        var query = new SearchProviderQuery
+        {
+            SearchTerm = "ジブリ",
+            IncludeItemTypes = [BaseItemKind.Genre, BaseItemKind.MusicGenre, BaseItemKind.Studio],
+            ExcludeItemTypes = [BaseItemKind.Year, BaseItemKind.Folder, BaseItemKind.CollectionFolder]
+        };
+        var config = new PluginConfiguration();
+
+        var payload = OpenSearchQueryBuilder.BuildSearchPayload(query, config);
+
+        var filters = payload["query"]!["bool"]!["filter"]!.AsArray();
+        var itemTypes = filters
+            .Select(f => f!["terms"]?["itemType"])
+            .Single(n => n is not null)!
+            .AsArray()
+            .Select(x => x!.GetValue<string>())
+            .ToList();
+        Assert.Equal(["Genre", "MusicGenre", "Studio"], itemTypes);
+    }
+
+    [Fact]
     public void BuildSearchPayload_ExcludeItemTypesAppliedWhenIncludeIsEmpty()
     {
         var query = new SearchProviderQuery

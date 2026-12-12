@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.OpenSearch.Configuration;
 using Jellyfin.Plugin.OpenSearch.Models;
 using MediaBrowser.Controller.Entities;
@@ -13,32 +12,6 @@ namespace Jellyfin.Plugin.OpenSearch.Services;
 /// </summary>
 public sealed class OpenSearchIndexService : IOpenSearchIndexService, IDisposable
 {
-    private static readonly BaseItemKind[] IndexableItemKinds =
-    [
-        BaseItemKind.Movie,
-        BaseItemKind.Series,
-        BaseItemKind.Season,
-        BaseItemKind.Episode,
-        BaseItemKind.Audio,
-        BaseItemKind.MusicAlbum,
-        BaseItemKind.MusicArtist,
-        BaseItemKind.MusicVideo,
-        BaseItemKind.BoxSet,
-        BaseItemKind.Playlist,
-        BaseItemKind.Book,
-        BaseItemKind.AudioBook,
-        BaseItemKind.Video,
-        BaseItemKind.Photo,
-        BaseItemKind.PhotoAlbum,
-        BaseItemKind.Person,
-        BaseItemKind.Channel,
-        BaseItemKind.LiveTvChannel,
-        BaseItemKind.LiveTvProgram,
-        BaseItemKind.Program,
-        BaseItemKind.Recording,
-        BaseItemKind.Trailer
-    ];
-
     private readonly ILibraryManager _libraryManager;
     private readonly IOpenSearchClient _client;
     private readonly IMediaDocumentMapper _mapper;
@@ -389,12 +362,12 @@ public sealed class OpenSearchIndexService : IOpenSearchIndexService, IDisposabl
         return docs;
     }
 
-    private static InternalItemsQuery BuildBaseQuery(PluginConfiguration config, int startIndex, int limit)
+    internal static InternalItemsQuery BuildBaseQuery(PluginConfiguration config, int startIndex, int limit)
     {
         return new InternalItemsQuery
         {
             Recursive = true,
-            IncludeItemTypes = IndexableItemKinds,
+            IncludeItemTypes = IndexableItemKinds.All,
             IsVirtualItem = config.IndexVirtualItems ? null : false,
             StartIndex = startIndex,
             Limit = limit
