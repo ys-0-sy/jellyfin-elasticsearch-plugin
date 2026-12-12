@@ -64,6 +64,9 @@ jobs:
           python .github/scripts/set-changelog.py build.yaml "$RUNNER_TEMP/changelog.md"
           cat "$RUNNER_TEMP/changelog.md"
 
+      # jprm runs `dotnet clean`, `restore` and `publish` itself (with the
+      # tag's version stamped into the assembly), so no separate build step
+      # is needed before packaging.
       - name: Package plugin
         id: package
         run: |
@@ -100,6 +103,8 @@ jobs:
             git worktree add --detach "$repo_dir"
             git -C "$repo_dir" checkout --orphan "$MANIFEST_BRANCH"
             git -C "$repo_dir" rm -rfq .
+          fi
+          if [ ! -f "$repo_dir/manifest.json" ]; then
             jprm repo init "$repo_dir"
           fi
           url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${{ steps.version.outputs.tag }}/${{ steps.package.outputs.name }}"
